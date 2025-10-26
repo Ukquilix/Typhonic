@@ -233,3 +233,21 @@ export const OuroborosIcon: React.FC = () => (
         <path d="m11.5 13.5-3-3" />
     </svg>
 );
+
+export const SunriseIcon: React.FC<{className?: string}> = ({className = "w-6 h-6"}) => (
+    <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        fill="none" 
+        viewBox="0 0 24 24" 
+        strokeWidth={1.5} 
+        stroke="currentColor" 
+        className={className}
+        aria-hidden="true"
+    >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 18h18" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 9.75l2.121 2.121" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 9.75L15.129 11.871" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18a6 6 0 00-6-6h12a6 6 0 00-6 6z" />
+    </svg>
+);

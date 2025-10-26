@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { ChatMessage as ChatMessageType } from '../types';
 import { ChatMessage } from './ChatMessage';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -31,11 +31,26 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isFirstMessage = messages.length <= 1;
+  const prevScrollHeightRef = useRef<number>(0);
 
-  useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+  useLayoutEffect(() => {
+    const chatContainer = chatContainerRef.current;
+    if (!chatContainer) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = chatContainer;
+    
+    // Determine if the user was at the bottom before the new content was added.
+    // We compare the previous scroll height (stored in the ref) with the current scroll position.
+    // A 20px buffer is added for flexibility.
+    const wasAtBottom = (scrollTop + clientHeight) >= (prevScrollHeightRef.current - 20);
+
+    // If they were at the bottom, auto-scroll to the new bottom.
+    if (wasAtBottom) {
+      chatContainer.scrollTop = scrollHeight;
     }
+
+    // Store the new scroll height for the next comparison.
+    prevScrollHeightRef.current = scrollHeight;
   }, [messages, isLoading]);
 
   const handleSubmit = (e: React.FormEvent) => {

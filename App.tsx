@@ -3,9 +3,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChatInterface } from './components/ChatInterface';
 import { sendMessageToGeminiStream, generateDistinctionFromGeminiStream } from './services/geminiService';
 import { ChatMessage as ChatMessageType } from './types';
-import { Part } from '@google/genai';
+import { SunriseIcon } from './components/icons';
+import { ANCIENT_NARRATIVE } from './constants';
 
-const fileToGenerativePart = async (file: File): Promise<Part> => {
+const fileToGenerativePart = async (file: File): Promise<object> => {
   const base64EncodedDataPromise = new Promise<string>((resolve) => {
     const reader = new FileReader();
     reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
@@ -21,20 +22,49 @@ const fileToGenerativePart = async (file: File): Promise<Part> => {
 
 
 const App: React.FC = () => {
-  const [messages, setMessages] = useState<ChatMessageType[]>([
-    {
-      role: 'model',
-      parts: "Greetings, seeker of knowledge. I am the Hieratic Scribe, a conduit to the ancient wisdom of Egypt. Ask of me, and I shall reveal the secrets of myth, symbol, and sacred text. What mysteries do you wish to unveil?",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessageType[]>(() => {
+    try {
+      const saved = localStorage.getItem('hieratic_scribe_chat_history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.error("Failed to parse chat history:", e);
+      localStorage.removeItem('hieratic_scribe_chat_history');
+    }
+    // Use an excerpt from the ANCIENT_NARRATIVE as the initial greeting
+    const initialGreeting = ANCIENT_NARRATIVE.substring(
+      ANCIENT_NARRATIVE.indexOf("In the beginning, there was only Nun"),
+      ANCIENT_NARRATIVE.indexOf("And with those words, a mound rose from the waters")
+    ) + ". And in those waters, something stirred. What mysteries do you wish to unveil?";
+
+    return [
+      {
+        role: 'model',
+        parts: initialGreeting,
+      },
+    ];
+  });
   const [userInput, setUserInput] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
   const [lastFailedMessage, setLastFailedMessage] = useState<string | null>(null);
-  // FIX: Replaced NodeJS.Timeout with number for browser compatibility. The return type of setTimeout in a browser environment is a number, not a NodeJS.Timeout object.
   const idleTimerRef = useRef<number | null>(null);
   const distinctionTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      if (messages.length > 1) { 
+        localStorage.setItem('hieratic_scribe_chat_history', JSON.stringify(messages));
+      }
+    } catch (e) {
+      console.error("Failed to save chat history to storage:", e);
+    }
+  }, [messages]);
 
   const resetIdleTimers = () => {
     setIsIdle(false);
@@ -43,7 +73,6 @@ const App: React.FC = () => {
   };
 
   const handleGenerateDistinction = async () => {
-    // Ensure we are not already loading and there's a conversation to reflect on
     if (isLoading || messages.length <= 1) return;
     
     setIsLoading(true);
@@ -66,7 +95,6 @@ const App: React.FC = () => {
         }
       }
     } catch (e) {
-      // Don't show a user-facing error for distinction generation failure, just log it.
       console.error("Failed to generate distinction:", e);
     } finally {
       setIsLoading(false);
@@ -79,17 +107,17 @@ const App: React.FC = () => {
     if (!isLoading && messages.length > 1) {
       idleTimerRef.current = setTimeout(() => {
         setIsIdle(true);
-      }, 5000); // 5 seconds to enter idle visual state
+      }, 5000); 
 
       distinctionTimerRef.current = setTimeout(() => {
         handleGenerateDistinction();
-      }, 20000); // 20 seconds to generate a distinction
+      }, 30000); 
     }
 
     return () => {
       resetIdleTimers();
     };
-  }, [messages, isLoading]);
+  }, [messages, isLoading, userInput]);
 
 
   const handleSendMessage = async (message: string, attachedFiles: File[] = []) => {
@@ -145,6 +173,22 @@ const App: React.FC = () => {
     setMessages((prev) => prev.slice(0, -2));
     handleSendMessage(messageToRetry);
   };
+
+  const handleNewCycle = () => {
+    resetIdleTimers();
+    localStorage.removeItem('hieratic_scribe_chat_history');
+    // Re-use the initial greeting logic for new cycle
+    const initialGreeting = ANCIENT_NARRATIVE.substring(
+      ANCIENT_NARRATIVE.indexOf("In the beginning, there was only Nun"),
+      ANCIENT_NARRATIVE.indexOf("And with those words, a mound rose from the waters")
+    ) + ". And in those waters, something stirred. What mysteries do you wish to unveil?";
+    setMessages([
+      {
+        role: 'model',
+        parts: initialGreeting,
+      },
+    ]);
+  };
   
   const AnkhIconHeader: React.FC<{isIdle: boolean}> = ({ isIdle }) => (
     <svg className={`w-8 h-8 text-amber-300 transition-all duration-1000 ${isIdle ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style={{
@@ -161,6 +205,14 @@ const App: React.FC = () => {
         <div className="flex items-center gap-3">
             <AnkhIconHeader isIdle={isIdle} />
             <h1 className="text-3xl font-bold text-amber-300 tracking-wider">Hieratic Scribe</h1>
+            <button
+              onClick={handleNewCycle}
+              className="ml-2 p-2 rounded-full hover:bg-slate-700/50 transition-colors"
+              aria-label="Begin a New Cycle"
+              title="Begin a New Cycle (Clear Chat)"
+            >
+              <SunriseIcon className="w-6 h-6 text-amber-300/80 hover:text-amber-200" />
+            </button>
         </div>
         <p className="text-sm text-amber-100/70 mt-1">Consult the Ancient Wisdom of Egypt</p>
       </header>
